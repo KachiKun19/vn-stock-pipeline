@@ -5,6 +5,7 @@ import pandas as pd
 import yfinance as yf
 
 from vn_stock_pipeline.storage import create_tables, get_engine, save_prices
+from vn_stock_pipeline.validate import validate
 
 COLUMNS = ["ticker", "date", "open", "high", "low", "close", "volume"]
 
@@ -46,14 +47,22 @@ def main() -> None:
     args = parse_args()
     engine = get_engine()
     create_tables(engine)
-    for ticker in args.tickers:
+    for ticker in [name.upper() for name in args.tickers]:
         try:
-            prices = fetch_prices(ticker.upper(), args.start, args.end)
+            prices = fetch_prices(ticker, args.start, args.end)
         except ValueError as error:
             print(f"SKIP: {error}")
             continue
+
+        issues = validate(prices)
+        for issue in issues:
+            print(f"{issue.level.upper()}: {ticker} {issue.day} {issue.rule}: {issue.detail}")
+        if any(issue.level == "error" for issue in issues):
+            print(f"SKIP: {ticker} has errors, nothing was saved")
+            continue
+
         count = save_prices(engine, prices)
-        print(f"SAVED: {count} rows for {ticker.upper()}")
+        print(f"SAVED: {count} rows for {ticker}")
 
 
 if __name__ == "__main__":
