@@ -1,9 +1,10 @@
-
 import argparse
 from datetime import date, timedelta
 
 import pandas as pd
 import yfinance as yf
+
+from vn_stock_pipeline.storage import create_tables, get_engine, save_prices
 
 COLUMNS = ["ticker", "date", "open", "high", "low", "close", "volume"]
 
@@ -43,13 +44,16 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    engine = get_engine()
+    create_tables(engine)
     for ticker in args.tickers:
         try:
             prices = fetch_prices(ticker.upper(), args.start, args.end)
         except ValueError as error:
-            print(f"SKIP: {error}") 
+            print(f"SKIP: {error}")
             continue
-        print(prices.to_string(index=False))
+        count = save_prices(engine, prices)
+        print(f"SAVED: {count} rows for {ticker.upper()}")
 
 
 if __name__ == "__main__":
